@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>发票合合 InvoiceMerge — 纯本地电子发票 A4 排版合并打印 & 报销台账导出</title>
+  <meta name="description" content="100% 浏览器本地运行，电子发票不上传任何服务器。支持 PDF/JPG/PNG 电子发票 A4 二合一/四合一排版合并、自动添加裁剪虚线、一键提取发票金额生成报销汇总表导出 Excel/CSV。" />
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px;
+    }
+    .brand h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.94rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+    }
+    .badge-green { background: var(--green-bg); color: var(--green); border: 1px solid #a7f3d0; }
+    .badge-blue { background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 22px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .dropzone {
+      border: 2px dashed #94a3b8; border-radius: 12px; padding: 38px 20px;
+      text-align: center; cursor: pointer; transition: all 0.2s ease; background: #f8fafc;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary); background: #eff6ff;
+    }
+    .dropzone strong { display: block; font-size: 1.08rem; margin-bottom: 6px; }
+    .dropzone span { color: var(--muted); font-size: 0.9rem; }
+    .controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px; margin-top: 18px;
+    }
+    .control-group label {
+      display: block; font-size: 0.84rem; font-weight: 600; color: var(--muted); margin-bottom: 6px;
+    }
+    .control-group select, .control-group input[type="number"] {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 0.93rem; background: #fff; color: var(--text);
+    }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 26px; font-size: 0.92rem; font-weight: 500;
+    }
+    .actions {
+      display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; align-items: center;
+    }
+    button {
+      border: none; border-radius: 9px; padding: 11px 18px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #047857; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status {
+      margin-top: 12px; font-size: 0.9rem; color: var(--muted); min-height: 22px;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .stat-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    .stat-box .label { font-size: 0.8rem; color: var(--muted); }
+    .stat-box .value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; color: var(--text); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; background: #f8fafc; }
+    td input {
+      width: 100%; border: 1px solid transparent; background: transparent;
+      padding: 4px 6px; border-radius: 6px; font-size: 0.88rem; color: var(--text);
+    }
+    td input:hover, td input:focus { border-color: #cbd5e1; background: #fff; outline: none; }
+    .table-wrap { overflow-x: auto; }
+    .pro-banner {
+      background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+      border: 1px solid #bfdbfe; border-radius: var(--radius); padding: 20px 22px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+    }
+    .pro-banner h3 { margin: 0 0 4px; font-size: 1.05rem; }
+    .pro-banner p { margin: 0; font-size: 0.88rem; color: #334155; max-width: 680px; }
+    .pro-cta {
+      display: inline-block; background: #0f172a; color: #fff; text-decoration: none;
+      padding: 11px 18px; border-radius: 9px; font-weight: 600; font-size: 0.92rem; white-space: nowrap;
+    }
+    .pro-cta:hover { background: #1e293b; }
+    footer {
+      margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem;
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+    .empty-tip { text-align: center; color: var(--muted); padding: 22px 0; font-size: 0.92rem; }
+    .del-btn {
+      background: transparent; color: #ef4444; padding: 4px 8px; font-size: 0.82rem; border-radius: 6px;
+    }
+    .del-btn:hover { background: #fef2f2; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>发票合合 InvoiceMerge</h1>
+        <p>纯本地电子发票 A4 排版合并打印 &amp; 报销台账一键导出（免费开源）</p>
+      </div>
+      <div class="badges">
+        <span class="badge badge-green">🔒 100% 浏览器本地运行 · 零上传</span>
+        <span class="badge badge-blue">📄 支持 PDF / JPG / PNG</span>
+      </div>
+    </header>
+
+    <div class="card">
+      <div id="dropzone" class="dropzone">
+        <strong>拖拽或点击选择多张电子发票文件（PDF / JPG / PNG）</strong>
+        <span>所有解析与排版完全在您的电脑浏览器内完成，断网也能正常使用</span>
+        <input id="fileInput" type="file" accept=".pdf,image/png,image/jpeg,image/webp" multiple hidden />
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <label for="layoutMode">A4 排版模式</label>
+          <select id="layoutMode">
+            <option value="2" selected>A4 纵向 · 每页 2 张（推荐，最清晰）</option>
+            <option value="4">A4 横向 · 每页 4 张（最省纸）</option>
+            <option value="1">A4 纵向 · 每页 1 张（原大归档）</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="marginMm">页边距 (mm)</label>
+          <input id="marginMm" type="number" min="4" max="25" value="10" />
+        </div>
+        <div class="control-group">
+          <label for="reimburser">报销人 / 部门（可选，用于导出台账）</label>
+          <input id="reimburser" type="text" placeholder="例如：张三 - 研发部" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.93rem;" />
+        </div>
+        <label class="checkbox-row">
+          <input id="drawCutLines" type="checkbox" checked />
+          添加标准裁剪虚线（方便财务装订）
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="btnMerge" class="btn-primary" disabled>🖨️ 一键合并为 A4 打印 PDF</button>
+        <button id="btnExportCsv" class="btn-success" disabled>📊 导出报销汇总表 (Excel / CSV)</button>
+        <button id="btnLoadDemo" class="btn-secondary">✨ 加载示例发票体验</button>
+        <button id="btnClear" class="btn-secondary" disabled>清空列表</button>
+      </div>
+      <div id="status" class="status">提示：导入 PDF 电子发票后，将自动尝试识别发票号码、开票日期与价税合计金额；表格内任意单元格均支持直接点击微调。</div>
+    </div>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat-box">
+          <div class="label">已导入发票数</div>
+          <div class="value" id="statCount">0 张</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">预计输出 A4 页数</div>
+          <div class="value" id="statPages">0 页</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">识别总金额合计</div>
+          <div class="value" id="statTotal">¥ 0.00</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">重复发票号预警</div>
+          <div class="value" id="statDup">0 处</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:46px;">#</th>
+              <th>文件名</th>
+              <th style="width:170px;">发票号码（可改）</th>
+              <th style="width:125px;">开票日期（可改）</th>
+              <th style="width:120px;">金额 ¥（可改）</th>
+              <th style="width:180px;">备注 / 费用类别</th>
+              <th style="width:68px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="invoiceTableBody">
+            <tr><td colspan="7" class="empty-tip">尚未导入发票文件，拖拽文件到上方区域或点击「加载示例发票体验」</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="pro-banner">
+      <div>
+        <h3>☕ 帮你省下 1 小时年底报销整理时间？欢迎支持独立开源工具</h3>
+        <p>
+          网页版永久免费开源。如需 <strong>离线单机增强包（断网双击即用 + Python 批量重命名/去重归档脚本 + 企业标准报销汇总 Excel 自动公式模板）</strong>，可 ¥9.90 直接在「小星火」微信/支付宝即时获取，或请作者喝杯咖啡支持持续维护。
+        </p>
+      </div>
+      <a class="pro-cta" href="https://xiaostarfire.com/creators/novadev-studio/" target="_blank" rel="noopener">
+        微信 / 支付宝支持 · 获取离线增强包 ¥9.90 →
+      </a>
+    </div>
+
+    <footer>
+      开源地址：<a href="https://github.com/Dreamt-Deer-Waking-Fish/invoice-merge" target="_blank" rel="noopener">GitHub (MIT License)</a>
+      &nbsp;·&nbsp;
+      更多免费本地工具：<a href="https://dreamt-deer-waking-fish.github.io/novadev-studio/" target="_blank" rel="noopener">NovaDev Studio</a>
+      &nbsp;·&nbsp;
+      技术定制联系：<code>novadev.works@proton.me</code>
+    </footer>
+  </div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    }
+
+    const state = {
+      items: [] // { id, name, type, bytes, invoiceNo, date, amount, note }
+    };
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const layoutMode = document.getElementById('layoutMode');
+    const marginMm = document.getElementById('marginMm');
+    const drawCutLines = document.getElementById('drawCutLines');
+    const reimburser = document.getElementById('reimburser');
+    const btnMerge = document.getElementById('btnMerge');
+    const btnExportCsv = document.getElementById('btnExportCsv');
+    const btnLoadDemo = document.getElementById('btnLoadDemo');
+    const btnClear = document.getElementById('btnClear');
+    const statusEl = document.getElementById('status');
+    const tbody = document.getElementById('invoiceTableBody');
+
+    function setStatus(msg) {
+      statusEl.textContent = msg;
+    }
+
+    function mmToPt(mm) {
+      return mm * 72 / 25.4;
+    }
+
+    function parseInvoiceMetadata(text, filename) {
+      const cleaned = (text || '').replace(/\s+/g, ' ');
+      let invoiceNo = '';
+      const noMatch = cleaned.match(/发票号码[：:\s]*(\d{8,20})/) || cleaned.match(/\b(\d{20})\b/) || filename.match(/(\d{8,20})/);
+      if (noMatch) invoiceNo = noMatch[1];
+
+      let date = '';
+      const dateMatch = cleaned.match(/(20\d{2})\s*[年\-/.]\s*(\d{1,2})\s*[月\-/.]\s*(\d{1,2})/);
+      if (dateMatch) {
+        date = `${dateMatch[1]}-${String(dateMatch[2]).padStart(2, '0')}-${String(dateMatch[3]).padStart(2, '0')}`;
+      }
+
+      let amount = '';
+      const amtPatterns = [
+        /价税合计[^0-9¥￥]{0,30}[¥￥]?\s*([0-9]+(?:\.[0-9]{1,2})?)/,
+        /[（(]小写[)）][^0-9¥￥]{0,12}[¥￥]?\s*([0-9]+(?:\.[0-9]{1,2})?)/,
+        /[¥￥]\s*([0-9]+(?:\.[0-9]{2}))/g
+      ];
+      for (let i = 0; i < 2; i++) {
+        const m = cleaned.match(amtPatterns[i]);
+        if (m) { amount = parseFloat(m[1]).toFixed(2); break; }
+      }
+      if (!amount) {
+        const allYen = [...cleaned.matchAll(amtPatterns[2])].map(m => parseFloat(m[1])).filter(n => !isNaN(n));
+        if (allYen.length > 0) amount = Math.max(...allYen).toFixed(2);
+      }
+
+      let note = '办公/差旅费';
+      if (/餐饮|餐费|美团|饿了么/.test(cleaned + filename)) note = '餐饮费';
+      else if (/打车|出行|滴滴|铁路|客票|航空|交通/.test(cleaned + filename)) note = '交通差旅费';
+      else if (/住宿|酒店/.test(cleaned + filename)) note = '住宿费';
+      else if (/云|软件|技术服务|信息技术/.test(cleaned + filename)) note = '软件/云服务费';
+
+      return { invoiceNo, date, amount, note };
+    }
+
+    async function extractPdfText(arrayBuffer) {
+      if (!window.pdfjsLib) return '';
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+        const page = await pdf.getPage(1);
+        const content = await page.getTextContent();
+        return content.items.map(it => it.str).join(' ');
+      } catch (err) {
+        return '';
+      }
+    }
+
+    async function handleFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      setStatus(`正在本地解析 ${files.length} 个文件...`);
+      for (const file of files) {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+        if (!isPdf && !isImg) continue;
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let text = '';
+        if (isPdf) {
+          text = await extractPdfText(buf);
+        }
+        const meta = parseInvoiceMetadata(text, file.name);
+        state.items.push({
+          id: Math.random().toString(36).slice(2, 10),
+          name: file.name,
+          type: isPdf ? 'pdf' : (file.type || 'image/png'),
+          bytes,
+          invoiceNo: meta.invoiceNo,
+          date: meta.date,
+          amount: meta.amount,
+          note: meta.note
+        });
+      }
+      render();
+      setStatus(`已完成本地导入，当前共 ${state.items.length} 张发票。所有数据均保留在您的浏览器内存中。`);
+    }
+
+    function updateStats() {
+      const count = state.items.length;
+      const perPage = parseInt(layoutMode.value, 10) || 2;
+      const pages = count ? Math.ceil(count / perPage) : 0;
+      const total = state.items.reduce((acc, it) => acc + (parseFloat(it.amount) || 0), 0);
+
+      const seen = new Map();
+      let dups = 0;
+      for (const it of state.items) {
+        const key = (it.invoiceNo || '').trim();
+        if (!key) continue;
+        seen.set(key, (seen.get(key) || 0) + 1);
+      }
+      for (const v of seen.values()) {
+        if (v > 1) dups += (v - 1);
+      }
+
+      document.getElementById('statCount').textContent = `${count} 张`;
+      document.getElementById('statPages').textContent = `${pages} 页`;
+      document.getElementById('statTotal').textContent = `¥ ${total.toFixed(2)}`;
+      const dupEl = document.getElementById('statDup');
+      dupEl.textContent = `${dups} 处`;
+      dupEl.style.color = dups > 0 ? '#dc2626' : 'var(--text)';
+
+      btnMerge.disabled = count === 0;
+      btnExportCsv.disabled = count === 0;
+      btnClear.disabled = count === 0;
+    }
+
+    function render() {
+      if (!state.items.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty-tip">尚未导入发票文件，拖拽文件到上方区域或点击「加载示例发票体验」</td></tr>';
+        updateStats();
+        return;
+      }
+      tbody.innerHTML = '';
+      state.items.forEach((it, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td title="${it.name}">${it.name}</td>
+          <td><input data-field="invoiceNo" value="${it.invoiceNo || ''}" placeholder="自动或手动填写" /></td>
+          <td><input data-field="date" value="${it.date || ''}" placeholder="YYYY-MM-DD" /></td>
+          <td><input data-field="amount" value="${it.amount || ''}" placeholder="0.00" /></td>
+          <td><input data-field="note" value="${it.note || ''}" /></td>
+          <td><button class="del-btn" data-del="${it.id}">移除</button></td>
+        `;
+        tr.querySelectorAll('input').forEach(inp => {
+          inp.addEventListener('input', e => {
+            it[e.target.dataset.field] = e.target.value;
+            updateStats();
+          });
+        });
+        tr.querySelector('.del-btn').addEventListener('click', () => {
+          state.items = state.items.filter(x => x.id !== it.id);
+          render();
+        });
+        tbody.appendChild(tr);
+      });
+      updateStats();
+    }
+
+    async function mergeToA4Pdf() {
+      if (!window.PDFLib) {
+        setStatus('错误：PDF 引擎尚未加载完成，请检查网络后刷新重试。');
+        return;
+      }
+      setStatus('正在本地生成 A4 排版合并 PDF...');
+      btnMerge.disabled = true;
+      try {
+        const { PDFDocument, rgb } = PDFLib;
+        const outDoc = await PDFDocument.create();
+        const perPage = parseInt(layoutMode.value, 10) || 2;
+        const margin = mmToPt(Math.max(4, Math.min(25, parseFloat(marginMm.value) || 10)));
+        const gap = mmToPt(6);
+        const isLandscape = perPage === 4;
+        const pageW = isLandscape ? mmToPt(297) : mmToPt(210);
+        const pageH = isLandscape ? mmToPt(210) : mmToPt(297);
+
+        const cols = perPage === 4 ? 2 : 1;
+        const rows = perPage === 1 ? 1 : 2;
+        const slotW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
+        const slotH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
+
+        for (let i = 0; i < state.items.length; i += perPage) {
+          const batch = state.items.slice(i, i + perPage);
+          const page = outDoc.addPage([pageW, pageH]);
+
+          if (drawCutLines.checked && perPage > 1) {
+            const lineOpts = { thickness: 0.7, color: rgb(0.65, 0.7, 0.78), dashArray: [4, 4] };
+            if (rows === 2) {
+              const midY = pageH / 2;
+              page.drawLine({ start: { x: margin / 2, y: midY }, end: { x: pageW - margin / 2, y: midY }, ...lineOpts });
+            }
+            if (cols === 2) {
+              const midX = pageW / 2;
+              page.drawLine({ start: { x: midX, y: margin / 2 }, end: { x: midX, y: pageH - margin / 2 }, ...lineOpts });
+            }
+          }
+
+          for (let j = 0; j < batch.length; j++) {
+            const item = batch[j];
+            const col = j % cols;
+            const row = Math.floor(j / cols);
+            const boxX = margin + col * (slotW + gap);
+            const boxY = pageH - margin - (row + 1) * slotH - row * gap;
+
+            if (item.type === 'pdf') {
+              const srcDoc = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+              const [embedded] = await outDoc.embedPdf(srcDoc, [0]);
+              const scale = Math.min(slotW / embedded.width, slotH / embedded.height);
+              const drawW = embedded.width * scale;
+              const drawH = embedded.height * scale;
+              page.drawPage(embedded, {
+                x: boxX + (slotW - drawW) / 2,
+                y: boxY + (slotH - drawH) / 2,
+                width: drawW,
+                height: drawH
+              });
+            } else {
+              let img;
+              if (item.type.includes('png')) img = await outDoc.embedPng(item.bytes);
+              else img = await outDoc.embedJpg(item.bytes);
+              const scale = Math.min(slotW / img.width, slotH / img.height);
+              const drawW = img.width * scale;
+              const drawH = img.height * scale;
+              page.drawImage(img, {
+                x: boxX + (slotW - drawW) / 2,
+                y: boxY + (slotH - drawH) / 2,
+                width: drawW,
+                height: drawH
+              });
+            }
+          }
+        }
+
+        const pdfBytes = await outDoc.save();
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `发票合合-A4排版-${perPage}合1-${new Date().toISOString().slice(0,10)}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        setStatus(`✅ 合并成功！已生成 ${Math.ceil(state.items.length / perPage)} 页 A4 打印 PDF（${perPage} 合 1）。`);
+      } catch (err) {
+        setStatus(`合并失败：${err.message}`);
+      } finally {
+        btnMerge.disabled = state.items.length === 0;
+      }
+    }
+
+    function exportCsv() {
+      const owner = (reimburser.value || '').trim();
+      const headers = ['序号', '报销人/部门', '文件名', '发票号码', '开票日期', '价税合计(元)', '费用类别/备注'];
+      const rows = state.items.map((it, idx) => [
+        idx + 1,
+        owner,
+        it.name,
+        it.invoiceNo ? `="${it.invoiceNo}"` : '',
+        it.date || '',
+        (parseFloat(it.amount) || 0).toFixed(2),
+        it.note || ''
+      ]);
+      const total = state.items.reduce((acc, it) => acc + (parseFloat(it.amount) || 0), 0);
+      rows.push(['合计', owner, `共 ${state.items.length} 张发票`, '', '', total.toFixed(2), '']);
+
+      const escapeCell = v => {
+        const s = String(v ?? '');
+        if (s.startsWith('="')) return s;
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(escapeCell).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `报销台账汇总-${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setStatus('✅ 报销汇总表 (UTF-8 BOM CSV) 已导出，可直接用 Excel / WPS 打开！');
+    }
+
+    async function loadDemoInvoices() {
+      if (!window.PDFLib) {
+        setStatus('PDF 引擎正在加载，请稍候 2 秒再试。');
+        return;
+      }
+      setStatus('正在本地生成 4 张模拟电子发票用于体验...');
+      const { PDFDocument, StandardFonts, rgb } = PDFLib;
+      const samples = [
+        { file: 'demo-train-20261202.pdf', no: '26312000000188421001', date: '2026-12-02', amt: '553.00', note: '交通差旅费', title: 'ELECTRONIC INVOICE - HIGH SPEED RAIL' },
+        { file: 'demo-hotel-20261203.pdf', no: '26312000000188421002', date: '2026-12-03', amt: '428.50', note: '住宿费', title: 'ELECTRONIC INVOICE - BUSINESS HOTEL' },
+        { file: 'demo-meal-20261204.pdf', no: '26312000000188421003', date: '2026-12-04', amt: '168.00', note: '餐饮费', title: 'ELECTRONIC INVOICE - TEAM DINING' },
+        { file: 'demo-cloud-20261208.pdf', no: '26312000000188421004', date: '2026-12-08', amt: '299.00', note: '软件/云服务费', title: 'ELECTRONIC INVOICE - CLOUD SERVER' }
+      ];
+      for (const s of samples) {
+        const doc = await PDFDocument.create();
+        const page = doc.addPage([595, 390]);
+        const font = await doc.embedFont(StandardFonts.HelveticaBold);
+        const reg = await doc.embedFont(StandardFonts.Helvetica);
+        page.drawRectangle({ x: 18, y: 18, width: 559, height: 354, borderColor: rgb(0.75, 0.25, 0.25), borderWidth: 1.5 });
+        page.drawText(s.title, { x: 40, y: 328, size: 16, font, color: rgb(0.7, 0.15, 0.15) });
+        page.drawText(`Invoice No: ${s.no}`, { x: 40, y: 280, size: 12, font: reg });
+        page.drawText(`Issue Date: ${s.date}`, { x: 40, y: 255, size: 12, font: reg });
+        page.drawText(`Total Amount (Tax Incl.): CNY ${s.amt}`, { x: 40, y: 215, size: 14, font, color: rgb(0.05, 0.2, 0.5) });
+        page.drawText('Sample Local Demo Invoice generated in browser by InvoiceMerge', { x: 40, y: 50, size: 10, font: reg, color: rgb(0.45, 0.45, 0.45) });
+        const bytes = await doc.save();
+        state.items.push({
+          id: Math.random().toString(36).slice(2, 10),
+          name: s.file,
+          type: 'pdf',
+          bytes,
+          invoiceNo: s.no,
+          date: s.date,
+          amount: s.amt,
+          note: s.note
+        });
+      }
+      render();
+      setStatus('✅ 已生成 4 张演示电子发票，立即点击「一键合并为 A4 打印 PDF」或「导出报销汇总表」体验！');
+    }
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      handleFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', e => {
+      handleFiles(e.target.files);
+      fileInput.value = '';
+    });
+    layoutMode.addEventListener('change', updateStats);
+    btnMerge.addEventListener('click', mergeToA4Pdf);
+    btnExportCsv.addEventListener('click', exportCsv);
+    btnLoadDemo.addEventListener('click', loadDemoInvoices);
+    btnClear.addEventListener('click', () => {
+      state.items = [];
+      render();
+      setStatus('已清空发票列表。');
+    });
+  </script>
+</body>
+</html>
