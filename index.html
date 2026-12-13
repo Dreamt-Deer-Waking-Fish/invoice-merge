@@ -4,7 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>发票合合 InvoiceMerge — 纯本地电子发票 A4 排版合并打印 & 报销台账导出</title>
-  <meta name="description" content="100% 浏览器本地运行，电子发票不上传任何服务器。支持 PDF/JPG/PNG 电子发票 A4 二合一/四合一排版合并、自动添加裁剪虚线、一键提取发票金额生成报销汇总表导出 Excel/CSV。" />
+  <meta name="description" content="100% 浏览器本地运行，电子发票不上传任何服务器。支持 PDF/JPG/PNG 电子发票 A4 二合一/四合一排版合并、自动添加裁剪虚线、自动提取发票号与金额、重复发票预警、人民币大写换算与报销台账导出。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="发票合合 InvoiceMerge — 纯本地电子发票 A4 合并打印 & 报销台账工具" />
+  <meta property="og:description" content="100% 浏览器本地零上传：PDF/JPG/PNG 电子发票 A4 二合一/四合一排版、财务裁剪虚线、发票号/金额自动提取、重复号预警与一键台账导出。" />
+  <meta property="og:image" content="https://dreamt-deer-waking-fish.github.io/invoice-merge/cover.jpg" />
+  <meta property="og:url" content="https://dreamt-deer-waking-fish.github.io/invoice-merge/" />
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
   <style>
@@ -118,6 +123,33 @@
       padding: 11px 18px; border-radius: 9px; font-weight: 600; font-size: 0.92rem; white-space: nowrap;
     }
     .pro-cta:hover { background: #1e293b; }
+    .post-export-cta {
+      display: none;
+      margin-top: 16px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      animation: fadeSlideIn 0.28s ease;
+    }
+    .post-export-cta.show { display: block; }
+    .post-export-cta h4 { margin: 0 0 6px; font-size: 1.02rem; color: #fff; }
+    .post-export-cta p { margin: 0 0 12px; font-size: 0.87rem; color: #cbd5e1; }
+    .post-export-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px; margin-bottom: 14px; font-size: 0.84rem; color: #e2e8f0;
+    }
+    .post-export-grid div { background: rgba(255,255,255,0.08); padding: 8px 10px; border-radius: 8px; }
+    .post-export-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn-gold {
+      display: inline-block; background: #f59e0b; color: #0f172a; text-decoration: none;
+      padding: 10px 18px; border-radius: 9px; font-weight: 700; font-size: 0.9rem;
+    }
+    .btn-gold:hover { background: #fbbf24; }
+    .post-export-note { font-size: 0.78rem; color: #94a3b8; }
+    .rmb-upper { font-size: 0.82rem; color: var(--green); font-weight: 600; margin-top: 4px; word-break: break-all; }
+    @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
     footer {
       margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.84rem;
     }
@@ -179,6 +211,21 @@
         <button id="btnClear" class="btn-secondary" disabled>清空列表</button>
       </div>
       <div id="status" class="status">提示：导入 PDF 电子发票后，将自动尝试识别发票号码、开票日期与价税合计金额；表格内任意单元格均支持直接点击微调。</div>
+      <div id="postExportCta" class="post-export-cta" role="region" aria-label="Pro 离线增强包升级推荐">
+        <h4 id="postExportHeading">🎉 导出完成！年底报销想再省 80% 核对与归档时间？</h4>
+        <p>升级「发票合合 Pro v2 离线增强包」（¥9.90 永久买断 · <strong>无需安装 Python</strong> · 微信/支付宝/Stripe 均可即买即下）：</p>
+        <div class="post-export-grid">
+          <div>📦 <strong>真·断网单文件离线版 HTML</strong>：内置完整 PDF 引擎，公司内网/保密电脑双击直跑</div>
+          <div>📊 <strong>自动公式 Excel (.xlsx) 报销单</strong>：自动换算人民币大写 + SUMIF 分类看板 + 重复号红标</div>
+          <div>🗜️ <strong>一键去重与规范重命名 ZIP</strong>：浏览器内 SHA-256 指纹去重，按「日期_类别_金额_发票号」一键打包</div>
+        </div>
+        <div class="post-export-actions">
+          <a class="btn-gold" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
+            立即获取 Pro v2 离线增强包 ¥9.90 →
+          </a>
+          <span class="post-export-note">微信/支付宝即买即下 · International buyers: click EN (top-right) on checkout for Stripe Card</span>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -194,6 +241,7 @@
         <div class="stat-box">
           <div class="label">识别总金额合计</div>
           <div class="value" id="statTotal">¥ 0.00</div>
+          <div class="rmb-upper" id="statRmbUpper">大写：零元整</div>
         </div>
         <div class="stat-box">
           <div class="label">重复发票号预警</div>
@@ -223,13 +271,13 @@
 
     <div class="pro-banner">
       <div>
-        <h3>☕ 帮你省下 1 小时年底报销整理时间？欢迎支持独立开源工具</h3>
+        <h3>🚀 发票合合 Pro v2 离线增强包 — 无需 Python，双击即用（¥9.90 永久买断）</h3>
         <p>
-          网页版永久免费开源。如需 <strong>离线单机增强包（断网双击即用 + Python 批量重命名/去重归档脚本 + 企业标准报销汇总 Excel 自动公式模板）</strong>，可 ¥9.90 直接在「小星火」微信/支付宝即时获取，或请作者喝杯咖啡支持持续维护。
+          网页版永久免费开源。如需 <strong>100% 零联网单文件离线 HTML（内嵌完整 PDF 引擎 + SHA-256 查重一键去重 + 规范重命名 ZIP 打包）+ 真公式自动大写 Excel (.xlsx) 企业报销单模板</strong>，可在「小星火」即买即下（支持微信/支付宝；International buyers: click <code>EN</code> top-right for Stripe Card）。
         </p>
       </div>
       <a class="pro-cta" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
-        微信 / 支付宝支持 · 获取离线增强包 ¥9.90 →
+        获取 Pro v2 离线包 ¥9.90 →
       </a>
     </div>
 
@@ -350,6 +398,56 @@
       setStatus(`已完成本地导入，当前共 ${state.items.length} 张发票。所有数据均保留在您的浏览器内存中。`);
     }
 
+    function toRmbUpper(num) {
+      const n = Math.round((parseFloat(num) || 0) * 100);
+      if (n <= 0) return '零元整';
+      const digits = '零壹贰叁肆伍陆柒捌玖';
+      const units = ['', '拾', '佰', '仟'];
+      const bigUnits = ['', '万', '亿'];
+      let intPart = Math.floor(n / 100);
+      const decPart = n % 100;
+      let res = '';
+      let grp = 0;
+      while (intPart > 0) {
+        const seg = intPart % 10000;
+        if (seg > 0) {
+          let s = '';
+          let zeroFlag = false;
+          for (let i = 0; i < 4; i++) {
+            const d = Math.floor(seg / Math.pow(10, i)) % 10;
+            if (d === 0) {
+              if (s && !zeroFlag) { s = '零' + s; zeroFlag = true; }
+            } else {
+              s = digits[d] + units[i] + s;
+              zeroFlag = false;
+            }
+          }
+          res = s + bigUnits[grp] + res;
+        } else if (res && !res.startsWith('零')) {
+          res = '零' + res;
+        }
+        intPart = Math.floor(intPart / 10000);
+        grp++;
+      }
+      res = res.replace(/零+/g, '零').replace(/零$/, '') + '元';
+      const jiao = Math.floor(decPart / 10);
+      const fen = decPart % 10;
+      if (jiao === 0 && fen === 0) res += '整';
+      else {
+        if (jiao > 0) res += digits[jiao] + '角';
+        else res += '零';
+        if (fen > 0) res += digits[fen] + '分';
+      }
+      return res;
+    }
+
+    function showPostExportCta(actionLabel) {
+      const el = document.getElementById('postExportCta');
+      const h = document.getElementById('postExportHeading');
+      if (h) h.textContent = `🎉 ${actionLabel}已完成！想要真断网单文件 Pro 版 + 自动大写公式 Excel 报销单？`;
+      if (el) el.classList.add('show');
+    }
+
     function updateStats() {
       const count = state.items.length;
       const perPage = parseInt(layoutMode.value, 10) || 2;
@@ -370,6 +468,8 @@
       document.getElementById('statCount').textContent = `${count} 张`;
       document.getElementById('statPages').textContent = `${pages} 页`;
       document.getElementById('statTotal').textContent = `¥ ${total.toFixed(2)}`;
+      const rmbEl = document.getElementById('statRmbUpper');
+      if (rmbEl) rmbEl.textContent = `大写：${toRmbUpper(total)}`;
       const dupEl = document.getElementById('statDup');
       dupEl.textContent = `${dups} 处`;
       dupEl.style.color = dups > 0 ? '#dc2626' : 'var(--text)';
@@ -495,6 +595,7 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         setStatus(`✅ 合并成功！已生成 ${Math.ceil(state.items.length / perPage)} 页 A4 打印 PDF（${perPage} 合 1）。`);
+        showPostExportCta(`A4 ${perPage} 合 1 打印 PDF`);
       } catch (err) {
         setStatus(`合并失败：${err.message}`);
       } finally {
@@ -531,6 +632,7 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       setStatus('✅ 报销汇总表 (UTF-8 BOM CSV) 已导出，可直接用 Excel / WPS 打开！');
+      showPostExportCta('报销台账汇总表');
     }
 
     async function loadDemoInvoices() {

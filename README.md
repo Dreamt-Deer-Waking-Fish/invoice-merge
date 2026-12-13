@@ -15,15 +15,15 @@
 4. **一键导出 Excel / CSV**：导出带 UTF-8 BOM 的标准报销汇总表，Excel / WPS 双击打开不乱码，自动防止 20 位发票号变成科学计数法。
 5. **一键示例体验**：内置浏览器端生成的演示发票，无需准备真实发票即可立即测试排版与导出效果。
 
-## 离线增强包与赞助支持
+## 离线增强包 Pro v2（无需安装 Python · 断网双击即用）
 
-本项目网页版永久免费开源（MIT 协议）。如果你需要：
-- 断网可双击运行的离线增强工具包
-- Python 批量电子发票重命名（按「日期_金额_发票号」归档）与重复发票号去重校验脚本
-- 企业标准差旅/费用报销汇总 Excel 公式模板
+本项目网页版永久免费开源（MIT 协议）。如果你在公司内网/保密电脑报销，或希望一步完成去重归档与财务填单，推荐 **Pro v2 离线增强包（¥9.90 永久买断）**：
+- **真·零联网单文件离线 HTML（`发票合合_Pro_真离线单文件版.html`）**：完整内嵌 `pdf-lib` / `pdf.js` / `JSZip` 引擎，**零 CDN 请求**，彻底断网双击即跑；内置 **SHA-256 文件指纹 + 发票号双重查重一键去重**、**多维费用分类看板**、**人民币大写自动换算**，以及**浏览器内一键按「开票日期_类别_金额_发票号」规范重命名打包导出 ZIP（完全无需安装 Python！）**
+- **企业级自动公式 `.xlsx` 报销单（`2026企业差旅与费用报销台账_自动大写与汇总.xlsx`）**：内置全自动人民币大写公式、`SUMIF` 费用分类统计与柱状图、`COUNTIF` 重复发票号红底预警、20 位发票号防科学计数法
+- **开箱即测样本包 + 可选批量脚本**：内置 4 份真实可渲染 PDF 演示发票（含 1 份重复样本）+ 可选零依赖 Windows/Python 归档脚本
 
-可在「小星火」支持作者（微信/支付宝 ¥9.90 即买即下）：
-👉 [https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/](https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/)
+👉 立即在「小星火」获取（微信/支付宝即买即下 · International buyers: click `EN` top-right for Stripe Card）：
+[https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/](https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/)
 
 ## 本地运行
 
