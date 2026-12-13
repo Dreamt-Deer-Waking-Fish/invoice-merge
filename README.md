@@ -23,7 +23,7 @@
 - 企业标准差旅/费用报销汇总 Excel 公式模板
 
 可在「小星火」支持作者（微信/支付宝 ¥9.90 即买即下）：
-👉 [https://xiaostarfire.com/creators/novadev-studio/](https://xiaostarfire.com/creators/novadev-studio/)
+👉 [https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/](https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/)
 
 ## 本地运行
 
