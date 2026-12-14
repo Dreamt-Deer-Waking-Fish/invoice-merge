@@ -10,8 +10,8 @@
   <meta property="og:description" content="100% 浏览器本地零上传：PDF/JPG/PNG 电子发票 A4 二合一/四合一排版、财务裁剪虚线、发票号/金额自动提取、重复号预警与一键台账导出。" />
   <meta property="og:image" content="https://dreamt-deer-waking-fish.github.io/invoice-merge/cover.jpg" />
   <meta property="og:url" content="https://dreamt-deer-waking-fish.github.io/invoice-merge/" />
-  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="./vendor/pdf-lib.min.js"></script>
+  <script src="./vendor/pdf.min.js"></script>
   <style>
     :root {
       --bg: #f8fafc;
@@ -159,6 +159,38 @@
       background: transparent; color: #ef4444; padding: 4px 8px; font-size: 0.82rem; border-radius: 6px;
     }
     .del-btn:hover { background: #fef2f2; }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78);
+      z-index: 999; align-items: center; justify-content: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #ffffff; color: #0f172a; border-radius: 16px; max-width: 820px; width: 100%;
+      max-height: 92vh; overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+    .modal-head h3 { margin: 0; font-size: 1.15rem; }
+    .modal-close {
+      background: #f1f5f9; color: #334155; padding: 6px 12px; border-radius: 8px; font-size: 0.85rem;
+    }
+    .preview-img {
+      width: 100%; border-radius: 10px; border: 1px solid #cbd5e1; margin: 10px 0; display: block;
+    }
+    .gate-summary {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 14px;
+      font-size: 0.9rem; color: #1e3a8a; margin-bottom: 12px; font-weight: 600;
+    }
+    .gate-actions {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px;
+    }
+    .btn-crimson {
+      display: inline-block; background: linear-gradient(90deg, #dc2626, #d97706); color: #fff;
+      text-decoration: none; padding: 11px 18px; border-radius: 9px; font-weight: 700; font-size: 0.92rem;
+    }
+    .btn-crimson:hover { opacity: 0.94; }
   </style>
 </head>
 <body>
@@ -169,7 +201,7 @@
         <p>纯本地电子发票 A4 排版合并打印 &amp; 报销台账一键导出（免费开源）</p>
       </div>
       <div class="badges">
-        <span class="badge badge-green">🔒 100% 浏览器本地运行 · 零上传</span>
+        <span class="badge badge-green">🔒 100% 浏览器本地零上传 · 0 外部 CDN</span>
         <span class="badge badge-blue">📄 支持 PDF / JPG / PNG</span>
       </div>
     </header>
@@ -207,23 +239,27 @@
       <div class="actions">
         <button id="btnMerge" class="btn-primary" disabled>🖨️ 一键合并为 A4 打印 PDF</button>
         <button id="btnExportCsv" class="btn-success" disabled>📊 导出报销汇总表 (Excel / CSV)</button>
+        <button id="btnPreviewProXlsx" class="btn-secondary">👁️ 预览 Pro 自动公式 Excel (.xlsx) &amp; ZIP</button>
         <button id="btnLoadDemo" class="btn-secondary">✨ 加载示例发票体验</button>
         <button id="btnClear" class="btn-secondary" disabled>清空列表</button>
       </div>
-      <div id="status" class="status">提示：导入 PDF 电子发票后，将自动尝试识别发票号码、开票日期与价税合计金额；表格内任意单元格均支持直接点击微调。</div>
+      <div id="status" class="status">提示：免费网页版支持完整识别无限张发票并免费导出 ≤4 张；≥5 张批量报销可 ¥9.90 解锁离线 Pro v2 / 6 合 1 全家桶（自动大写 Excel + 查重重命名 ZIP）。</div>
       <div id="postExportCta" class="post-export-cta" role="region" aria-label="Pro 离线增强包升级推荐">
         <h4 id="postExportHeading">🎉 导出完成！年底报销想再省 80% 核对与归档时间？</h4>
-        <p>升级「发票合合 Pro v2 离线增强包」（¥9.90 永久买断 · <strong>无需安装 Python</strong> · 微信/支付宝/Stripe 均可即买即下）：</p>
+        <p>升级「发票合合 Pro v2」或同价拿下 <strong>¥9.90「2026 年终效率全家桶 (6 合 1)」</strong>（无需安装 Python · <strong>无需注册登录 · 微信/支付宝扫码 3 秒自动下载</strong>）：</p>
         <div class="post-export-grid">
-          <div>📦 <strong>真·断网单文件离线版 HTML</strong>：内置完整 PDF 引擎，公司内网/保密电脑双击直跑</div>
+          <div>📦 <strong>真·断网单文件离线版 HTML</strong>：内置完整 PDF 引擎，支持 50–200+ 张无限合并</div>
           <div>📊 <strong>自动公式 Excel (.xlsx) 报销单</strong>：自动换算人民币大写 + SUMIF 分类看板 + 重复号红标</div>
           <div>🗜️ <strong>一键去重与规范重命名 ZIP</strong>：浏览器内 SHA-256 指纹去重，按「日期_类别_金额_发票号」一键打包</div>
         </div>
         <div class="post-export-actions">
-          <a class="btn-gold" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
-            立即获取 Pro v2 离线增强包 ¥9.90 →
+          <a class="btn-crimson" href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/" target="_blank" rel="noopener">
+            🔥 ¥9.90 拿 6 合 1 全家桶（含本品 Pro v2）→
           </a>
-          <span class="post-export-note">微信/支付宝即买即下 · International buyers: click EN (top-right) on checkout for Stripe Card</span>
+          <a class="btn-gold" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
+            单购发票合合 Pro v2 ¥9.90 →
+          </a>
+          <span class="post-export-note">免登录微信/支付宝秒发 · <a href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/?lang=en" target="_blank" rel="noopener" style="color:#fde68a;">International Stripe Card (~$1.50) →</a></span>
         </div>
       </div>
     </div>
@@ -271,14 +307,20 @@
 
     <div class="pro-banner">
       <div>
-        <h3>🚀 发票合合 Pro v2 离线增强包 — 无需 Python，双击即用（¥9.90 永久买断）</h3>
+        <h3>🔥 ¥9.90 解锁「发票合合 Pro v2」或同价升级「2026 六合一年终效率全家桶」（免登录 3 秒秒下）</h3>
         <p>
-          网页版永久免费开源。如需 <strong>100% 零联网单文件离线 HTML（内嵌完整 PDF 引擎 + SHA-256 查重一键去重 + 规范重命名 ZIP 打包）+ 真公式自动大写 Excel (.xlsx) 企业报销单模板</strong>，可在「小星火」即买即下（支持微信/支付宝；International buyers: click <code>EN</code> top-right for Stripe Card）。
+          网页版 ≤4 张永久免费开源（0 外部 CDN）。如需 <strong>≥5 张无限批量合并 + 真断网单文件 Pro HTML + SHA-256 去重重命名 ZIP + 真公式自动大写 Excel (.xlsx) 报销单</strong>，现价仅 <strong>¥9.90</strong>，同价更可一步拿下 6 合 1 年终全家桶（含账单体检官 Pro + SciPlot 45 套顶刊图等，原价 ¥144）！
+          <a href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/?lang=en" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:700;">International Stripe Card (~$1.50) →</a>
         </p>
       </div>
-      <a class="pro-cta" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
-        获取 Pro v2 离线包 ¥9.90 →
-      </a>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;">
+        <a class="btn-crimson" href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/" target="_blank" rel="noopener">
+          🔥 ¥9.90 拿 6 合 1 全家桶 →
+        </a>
+        <a class="pro-cta" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
+          单购 Pro v2 ¥9.90 →
+        </a>
+      </div>
     </div>
 
     <footer>
@@ -290,10 +332,43 @@
     </footer>
   </div>
 
+  <!-- Pro Excel & Bulk Gate Modal -->
+  <div id="proPreviewModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="proModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="proModalTitle">📊 发票合合 Pro v2 · 自动公式 Excel (.xlsx) 与批量离线合并预览</h3>
+        <button type="button" class="modal-close" id="btnCloseModal">关闭 ✕</button>
+      </div>
+      <div id="gateSummaryBox" class="gate-summary" style="display:none;"></div>
+      <p style="margin:0 0 8px;font-size:0.9rem;color:#334155;">
+        以下为 <strong>Pro v2 离线包</strong> 真实交付效果：打开即自动计算 <strong>人民币大写 [DBNum2]</strong>、<strong>COUNTIF 重复发票号红底标红</strong>、<strong>SUMIF 费用分类图表</strong>，并在断网浏览器内一键生成按「日期_类别_金额_发票号」规范重命名的 ZIP 归档包（免安装 Python）。
+      </p>
+      <img class="preview-img" src="./assets/proof_xlsx_formula.png" alt="发票合合 Pro v2 自动公式 Excel 报销单预览" />
+      <img class="preview-img" src="./assets/proof_workflow_offline.png" alt="发票合合 Pro v2 离线三步流程预览" />
+      <div class="gate-actions">
+        <a class="btn-crimson" href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/" target="_blank" rel="noopener">
+          🔥 ¥9.90 立即解锁 6 合 1 年终全家桶（含本品 Pro v2，免登录扫码秒下）→
+        </a>
+        <a class="btn-gold" href="https://xiaostarfire.com/creators/novadev-studio/products/invoice-merge-pro-v1/" target="_blank" rel="noopener">
+          单购发票合合 Pro v2 (¥9.90) →
+        </a>
+        <button type="button" class="btn-secondary" id="btnProceedFirst4" style="display:none;">
+          仅先免费导出前 4 张体验
+        </button>
+      </div>
+      <p style="margin:10px 0 0;font-size:0.8rem;color:#64748b;">
+        🔒 无需注册登录 · 微信 / 支付宝扫码 3 秒自动弹出 ZIP 下载链接 ·
+        <a href="https://xiaostarfire.com/creators/novadev-studio/products/novadev-2026-all-access-pass/?lang=en" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;">International Buyers: Stripe Card / Apple Pay (~$1.50 USD) →</a>
+      </p>
+    </div>
+  </div>
+
   <script>
     if (window.pdfjsLib) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
     }
+    const FREE_BATCH_LIMIT = 4;
+    let pendingBulkAction = null;
 
     const state = {
       items: [] // { id, name, type, bytes, invoiceNo, date, amount, note }
@@ -512,12 +587,44 @@
       updateStats();
     }
 
-    async function mergeToA4Pdf() {
+    function openProModal(isBulkGate, actionType) {
+      const modal = document.getElementById('proPreviewModal');
+      const titleEl = document.getElementById('proModalTitle');
+      const sumEl = document.getElementById('gateSummaryBox');
+      const first4Btn = document.getElementById('btnProceedFirst4');
+      pendingBulkAction = isBulkGate ? actionType : null;
+      if (isBulkGate) {
+        const count = state.items.length;
+        const total = state.items.reduce((acc, it) => acc + (parseFloat(it.amount) || 0), 0);
+        const dupText = document.getElementById('statDup').textContent;
+        titleEl.textContent = `🔓 已完整识别全部 ${count} 张发票 — ¥9.90 解锁无限张数合并与自动公式 Excel`;
+        sumEl.style.display = 'block';
+        sumEl.innerHTML = `✅ 本地已全部解析完毕：共 <b>${count} 张</b> · 合计 <b>¥ ${total.toFixed(2)}</b>（大写：<b>${toRmbUpper(total)}</b>）· 重复号预警 <b>${dupText}</b>。<br/>免费网页版单次导出上限为 ${FREE_BATCH_LIMIT} 张；升级 ¥9.90 离线 Pro v2 或同价 6 合 1 全家桶，立即不限张数合并 + 一键导出自动公式 .xlsx 与查重重命名 ZIP！`;
+        first4Btn.style.display = 'inline-block';
+        first4Btn.textContent = actionType === 'merge' ? `仅先免费合并前 ${FREE_BATCH_LIMIT} 张体验` : `仅先免费导出前 ${FREE_BATCH_LIMIT} 张 CSV`;
+      } else {
+        titleEl.textContent = '📊 发票合合 Pro v2 · 自动公式 Excel (.xlsx) 与批量离线合并预览';
+        sumEl.style.display = 'none';
+        first4Btn.style.display = 'none';
+      }
+      modal.classList.add('open');
+    }
+
+    function closeProModal() {
+      document.getElementById('proPreviewModal').classList.remove('open');
+    }
+
+    async function mergeToA4Pdf(forceLimit) {
       if (!window.PDFLib) {
-        setStatus('错误：PDF 引擎尚未加载完成，请检查网络后刷新重试。');
+        setStatus('错误：PDF 引擎尚未加载完成，请刷新重试。');
         return;
       }
-      setStatus('正在本地生成 A4 排版合并 PDF...');
+      if (!forceLimit && state.items.length > FREE_BATCH_LIMIT) {
+        openProModal(true, 'merge');
+        return;
+      }
+      const targetItems = forceLimit ? state.items.slice(0, FREE_BATCH_LIMIT) : state.items;
+      setStatus(`正在本地生成 A4 排版合并 PDF（共 ${targetItems.length} 张）...`);
       btnMerge.disabled = true;
       try {
         const { PDFDocument, rgb } = PDFLib;
@@ -534,8 +641,8 @@
         const slotW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
         const slotH = (pageH - margin * 2 - gap * (rows - 1)) / rows;
 
-        for (let i = 0; i < state.items.length; i += perPage) {
-          const batch = state.items.slice(i, i + perPage);
+        for (let i = 0; i < targetItems.length; i += perPage) {
+          const batch = targetItems.slice(i, i + perPage);
           const page = outDoc.addPage([pageW, pageH]);
 
           if (drawCutLines.checked && perPage > 1) {
@@ -594,7 +701,7 @@
         a.download = `发票合合-A4排版-${perPage}合1-${new Date().toISOString().slice(0,10)}.pdf`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        setStatus(`✅ 合并成功！已生成 ${Math.ceil(state.items.length / perPage)} 页 A4 打印 PDF（${perPage} 合 1）。`);
+        setStatus(`✅ 合并成功！已生成 ${Math.ceil(targetItems.length / perPage)} 页 A4 打印 PDF（${perPage} 合 1，共 ${targetItems.length} 张）。`);
         showPostExportCta(`A4 ${perPage} 合 1 打印 PDF`);
       } catch (err) {
         setStatus(`合并失败：${err.message}`);
@@ -603,10 +710,15 @@
       }
     }
 
-    function exportCsv() {
+    function exportCsv(forceLimit) {
+      if (!forceLimit && state.items.length > FREE_BATCH_LIMIT) {
+        openProModal(true, 'csv');
+        return;
+      }
+      const targetItems = forceLimit ? state.items.slice(0, FREE_BATCH_LIMIT) : state.items;
       const owner = (reimburser.value || '').trim();
       const headers = ['序号', '报销人/部门', '文件名', '发票号码', '开票日期', '价税合计(元)', '费用类别/备注'];
-      const rows = state.items.map((it, idx) => [
+      const rows = targetItems.map((it, idx) => [
         idx + 1,
         owner,
         it.name,
@@ -615,8 +727,8 @@
         (parseFloat(it.amount) || 0).toFixed(2),
         it.note || ''
       ]);
-      const total = state.items.reduce((acc, it) => acc + (parseFloat(it.amount) || 0), 0);
-      rows.push(['合计', owner, `共 ${state.items.length} 张发票`, '', '', total.toFixed(2), '']);
+      const total = targetItems.reduce((acc, it) => acc + (parseFloat(it.amount) || 0), 0);
+      rows.push(['合计', owner, `共 ${targetItems.length} 张发票`, '', '', total.toFixed(2), '']);
 
       const escapeCell = v => {
         const s = String(v ?? '');
@@ -688,8 +800,19 @@
       fileInput.value = '';
     });
     layoutMode.addEventListener('change', updateStats);
-    btnMerge.addEventListener('click', mergeToA4Pdf);
-    btnExportCsv.addEventListener('click', exportCsv);
+    btnMerge.addEventListener('click', () => mergeToA4Pdf(false));
+    btnExportCsv.addEventListener('click', () => exportCsv(false));
+    document.getElementById('btnPreviewProXlsx').addEventListener('click', () => openProModal(false, null));
+    document.getElementById('btnCloseModal').addEventListener('click', closeProModal);
+    document.getElementById('proPreviewModal').addEventListener('click', e => {
+      if (e.target.id === 'proPreviewModal') closeProModal();
+    });
+    document.getElementById('btnProceedFirst4').addEventListener('click', () => {
+      const act = pendingBulkAction;
+      closeProModal();
+      if (act === 'merge') mergeToA4Pdf(true);
+      else if (act === 'csv') exportCsv(true);
+    });
     btnLoadDemo.addEventListener('click', loadDemoInvoices);
     btnClear.addEventListener('click', () => {
       state.items = [];
